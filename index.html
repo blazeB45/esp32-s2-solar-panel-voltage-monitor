@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PV Solar Monitor - Voltage Monitoring</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .summary-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .summary-card h3 {
+            color: #666;
+            font-size: 0.9em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .summary-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .summary-card .unit {
+            font-size: 0.6em;
+            color: #999;
+            margin-left: 5px;
+        }
+
+        .controls {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls label {
+            color: #666;
+            font-weight: 500;
+        }
+
+        .controls select, .controls input {
+            padding: 8px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .controls select:focus, .controls input:focus {
+            border-color: #667eea;
+        }
+
+        .controls button {
+            padding: 8px 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: opacity 0.3s;
+        }
+
+        .controls button:hover {
+            opacity: 0.9;
+        }
+
+        .chart-container {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            height: 400px;
+            position: relative;
+        }
+
+        #mainChart {
+            width: 100%;
+            height: 100%;
+        }
+
+        .panels-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .panel-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .panel-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .panel-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title h3 {
+            color: #333;
+            font-size: 1.1em;
+            font-weight: 600;
+        }
+
+        .panel-status {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #4CAF50;
+            animation: pulse 2s infinite;
+        }
+
+        .panel-ip {
+            color: #4a6fa5;
+            font-size: 1.1em;  /* Same size as title */
+            font-family: monospace;
+            background: #f0f4f8;
+            padding: 4px 10px;
+            border-radius: 16px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 180px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+        }
+
+        .panel-ip-na {
+            color: #999;
+            background: #f5f5f5;
+            font-style: italic;
+            font-size: 1.1em;  /* Same size as title */
+            font-weight: 400;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .panel-voltage {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .panel-details {
+            display: flex;
+            justify-content: space-between;
+            color: #666;
+            font-size: 0.95em;
+            margin-bottom: 15px;
+        }
+
+        .last-updated {
+            color: #999;
+            font-size: 0.85em;
+            margin-top: 10px;
+            text-align: right;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.2em;
+            padding: 50px;
+        }
+
+        .error {
+            text-align: center;
+            color: #ff6b6b;
+            font-size: 1.2em;
+            padding: 50px;
+        }
+
+        .no-data {
+            text-align: center;
+            color: #666;
+            padding: 50px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>☀️ PV Solar Panel Voltage Monitor</h1>
+        
+        <div class="summary-cards">
+            <div class="summary-card">
+                <h3>Average Voltage</h3>
+                <div class="value" id="avgVoltage">--<span class="unit">V</span></div>
+            </div>
+            <div class="summary-card">
+                <h3>Min Voltage</h3>
+                <div class="value" id="minVoltage">--<span class="unit">V</span></div>
+            </div>
+            <div class="summary-card">
+                <h3>Max Voltage</h3>
+                <div class="value" id="maxVoltage">--<span class="unit">V</span></div>
+            </div>
+            <div class="summary-card">
+                <h3>Active Panels</h3>
+                <div class="value" id="panelCount">--</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <select id="deviceSelect">
+                <option value="all">All Panels</option>
+            </select>
+            <select id="hoursSelect">
+                <option value="1">Last Hour</option>
+                <option value="6">Last 6 Hours</option>
+                <option value="12">Last 12 Hours</option>
+                <option value="24" selected>Last 24 Hours</option>
+                <option value="168">Last Week (7 days)</option>
+                <option value="720">Last Month (30 days)</option>
+                <option value="8760">Last Year (365 days)</option>
+            </select>
+            <button onclick="fullRefresh()">Refresh Data</button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="mainChart"></canvas>
+        </div>
+
+        <div class="panels-grid" id="panelsGrid">
+            <div class="loading">Loading panel data...</div>
+        </div>
+    </div>
+
+    <script>
+        let chart;
+        let currentData = null;
+        let lastHistoryFetch = 0;
+
+        function initChart() {
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: { datasets: [] },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: {
+                        duration: 500
+                    },
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    scales: {
+                        x: {
+                            type: 'time',
+                            time: {
+                                tooltipFormat: 'MMM d, HH:mm:ss',
+                                displayFormats: { 
+                                    minute: 'HH:mm', 
+                                    hour: 'HH:mm', 
+                                    day: 'MMM d', 
+                                    month: 'MMM yyyy' 
+                                }
+                            },
+                            title: { display: true, text: 'Time' }
+                        },
+                        y: { 
+                            beginAtZero: true, 
+                            title: { display: true, text: 'Voltage (V)' },
+                            suggestedMin: 0,
+                            suggestedMax: 40
+                        }
+                    },
+                    plugins: {
+                        legend: { position: 'top' },
+                        tooltip: { mode: 'index', intersect: false }
+                    }
+                }
+            });
+        }
+
+        async function fetchLatest() {
+            try {
+                const res = await fetch('/api/current-readings.php');
+                const data = await res.json();
+                
+                if (JSON.stringify(currentData) !== JSON.stringify(data)) {
+                    console.log('New data detected, updating...');
+                    currentData = data;
+                    updateDashboard(data);
+                    
+                    if (!currentData || Object.keys(currentData.panels).length !== Object.keys(data.panels).length) {
+                        fetchHistory();
+                    }
+                }
+            } catch (e) {
+                console.error('Fetch error:', e);
+                document.getElementById('panelsGrid').innerHTML = '<div class="error">Server error</div>';
+            }
+        }
+
+        async function fetchHistory() {
+            const device = document.getElementById('deviceSelect').value;
+            const hours = document.getElementById('hoursSelect').value;
+            const url = `/api/history.php?hours=${hours}${device !== 'all' ? '&device='+device : ''}`;
+            
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                updateChart(data);
+                lastHistoryFetch = Date.now();
+            } catch (e) {
+                console.error('History fetch error:', e);
+            }
+        }
+
+        function updateChart(historyData) {
+            chart.data.datasets = [];
+            const colors = ['#667eea', '#764ba2', '#4CAF50', '#FF9800', '#f44336', '#9C27B0', '#3F51B5', '#009688'];
+            
+            const sortedDevices = Object.keys(historyData).sort((a, b) => {
+                const numA = parseInt(a.replace(/\D/g, '')) || 0;
+                const numB = parseInt(b.replace(/\D/g, '')) || 0;
+                return numA - numB;
+            });
+            
+            let i = 0;
+            for (let device of sortedDevices) {
+                const readings = historyData[device];
+                if (!readings?.length) continue;
+                
+                const points = readings
+                    .map(r => ({
+                        x: new Date(parseInt(r.timestamp) * 1000),
+                        y: parseFloat(r.voltage)
+                    }))
+                    .sort((a, b) => a.x - b.x);
+
+                chart.data.datasets.push({
+                    label: device,
+                    data: points,
+                    borderColor: colors[i % colors.length],
+                    backgroundColor: colors[i % colors.length] + '20',
+                    tension: 0.3,
+                    fill: false,
+                    pointRadius: 3,
+                    pointHoverRadius: 6,
+                    borderWidth: 2
+                });
+                i++;
+            }
+            chart.update();
+        }
+
+        function updateDashboard(data) {
+            const panels = data.panels || {};
+            const voltages = Object.values(panels)
+                .map(p => parseFloat(p.voltage))
+                .filter(v => !isNaN(v));
+            
+            document.getElementById('avgVoltage').innerHTML = 
+                (voltages.length ? (voltages.reduce((a,b)=>a+b,0)/voltages.length).toFixed(2) : '--') + 
+                '<span class="unit">V</span>';
+            document.getElementById('minVoltage').innerHTML = 
+                (voltages.length ? Math.min(...voltages).toFixed(2) : '--') + 
+                '<span class="unit">V</span>';
+            document.getElementById('maxVoltage').innerHTML = 
+                (voltages.length ? Math.max(...voltages).toFixed(2) : '--') + 
+                '<span class="unit">V</span>';
+            document.getElementById('panelCount').innerHTML = Object.keys(panels).length;
+
+            const select = document.getElementById('deviceSelect');
+            const current = select.value;
+            
+            const panelIds = Object.keys(panels).sort((a, b) => {
+                const numA = parseInt(a.replace(/\D/g, '')) || 0;
+                const numB = parseInt(b.replace(/\D/g, '')) || 0;
+                return numA - numB;
+            });
+            
+            select.innerHTML = '<option value="all">All Panels</option>' + 
+                panelIds.map(d => `<option value="${d}">${d}</option>`).join('');
+            
+            if (panels[current]) select.value = current;
+
+            const grid = document.getElementById('panelsGrid');
+            grid.innerHTML = panelIds.map(id => {
+                const p = panels[id];
+                const time = new Date(p.timestamp * 1000);
+                const mins = Math.floor((Date.now() - time) / 60000);
+                const ago = mins < 1 ? 'just now' : 
+                           mins < 60 ? `${mins} min ago` : 
+                           `${Math.floor(mins/60)} hours ago`;
+                
+                let quality = 'Poor', color = '#ff6b6b';
+                if (p.rssi > -67) { quality = 'Excellent'; color = '#4CAF50'; }
+                else if (p.rssi > -75) { quality = 'Good'; color = '#8BC34A'; }
+                else if (p.rssi > -80) { quality = 'Fair'; color = '#FFC107'; }
+                
+                const ipClass = p.ip_address ? 'panel-ip' : 'panel-ip panel-ip-na';
+                const ipText = p.ip_address ? `🌐 ${p.ip_address}` : '🌐 No IP';
+                
+                return `
+                    <div class="panel-card">
+                        <div class="panel-header">
+                            <div class="panel-title">
+                                <h3>${id}</h3>
+                                <div class="panel-status" style="background:${color}"></div>
+                            </div>
+                            <div class="${ipClass}">${ipText}</div>
+                        </div>
+                        <div class="panel-voltage">${parseFloat(p.voltage).toFixed(2)} V</div>
+                        <div class="panel-details">
+                            <span>📶 ${p.rssi} dBm (${quality})</span>
+                        </div>
+                        <div class="last-updated">
+                            Updated ${ago}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function checkAndRefreshHistory() {
+            if (Date.now() - lastHistoryFetch > 30000) {
+                fetchHistory();
+            }
+        }
+
+        function fullRefresh() {
+            fetchLatest();
+            fetchHistory();
+        }
+
+        window.onload = () => {
+            initChart();
+            fullRefresh();
+            
+            setInterval(() => {
+                fetchLatest();
+                checkAndRefreshHistory();
+            }, 5000);
+            
+            setInterval(() => {
+                fetchHistory();
+            }, 120000);
+
+            document.getElementById('deviceSelect').addEventListener('change', fetchHistory);
+            document.getElementById('hoursSelect').addEventListener('change', fetchHistory);
+            
+            window.fullRefresh = fullRefresh;
+        };
+    </script>
+</body>
+</html>
