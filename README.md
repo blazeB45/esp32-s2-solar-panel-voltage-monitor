@@ -22,6 +22,7 @@ An ESP32-S2 node measures the voltage of a solar panel through a resistor divide
 
 | Part | ESP32-S2 |
 |---|---|
+| Panel + through LM2596 through TP4056 | +5 VCC |
 | Panel + through R1 (20 kohm) | GPIO4 |
 | GPIO4 through R2 (1 kohm) | GND |
 | Panel - | GND |
